@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/anyhop/anyhop/actions/workflows/ci.yml"><img alt="CI" src="https://raw.githubusercontent.com/anyhop/anyhop/ci-badge/ci.svg"></a>
-  <a href="https://pypi.org/project/anyhop/"><img alt="PyPI" src="https://raw.githubusercontent.com/anyhop/anyhop/ci-badge/pypi.svg"></a>
-  <a href="https://github.com/anyhop/homebrew-tap"><img alt="Homebrew" src="https://raw.githubusercontent.com/anyhop/anyhop/ci-badge/homebrew.svg)%5C.tar&amp;replace=v%241&amp;label=Homebrew&amp;logo=homebrew&amp;logoColor=white&amp;color=2563eb&amp;style=for-the-badge&amp;labelColor=1f2328"></a>
-  <a href="https://github.com/anyhop/anyhop/pkgs/container/anyhop"><img alt="ghcr.io" src="https://raw.githubusercontent.com/anyhop/anyhop/ci-badge/ghcr.svg"></a>
-  <a href="https://github.com/anyhop/anyhop/blob/main/LICENSE"><img alt="License" src="https://raw.githubusercontent.com/anyhop/anyhop/ci-badge/license.svg"></a>
+  <a href="https://github.com/anyhop/anyhop/actions/workflows/ci.yml"><img alt="CI (last completed run)" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/ci.svg"></a>
+  <a href="https://pypi.org/project/anyhop/"><img alt="PyPI" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/pypi.svg"></a>
+  <a href="https://github.com/anyhop/homebrew-tap"><img alt="Homebrew" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/homebrew.svg)%5C.tar&amp;replace=v%241&amp;label=Homebrew&amp;logo=homebrew&amp;logoColor=white&amp;color=2563eb&amp;style=for-the-badge&amp;labelColor=1f2328"></a>
+  <a href="https://github.com/anyhop/anyhop/pkgs/container/anyhop"><img alt="ghcr.io" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/ghcr.svg"></a>
+  <a href="https://github.com/anyhop/anyhop/blob/main/LICENSE"><img alt="License" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/license.svg"></a>
 </p>
 
 # anyhop

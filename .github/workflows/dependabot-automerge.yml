@@ -1,34 +1,19 @@
 name: Dependabot automerge
 
-# Arm auto-merge on a verified Dependabot PR and let the required checks
-# decide. There is deliberately no job here that refreshes behind branches,
-# because `main` deliberately does not require branches to be up to date
-# (protection `strict: false`). That pairing is load-bearing: with `strict`
-# on, every merge pushes its siblings BEHIND, and Actions cannot get them
-# green again unaided — an update-branch call by GITHUB_TOKEN is attributed
-# to github-actions[bot], so the checks it triggers park at action_required
-# and wait for a human. A refresh job here stalled the queue for exactly
-# that reason. Dependabot rebases its own stale PRs anyway.
-#
-# The trade this accepts: a PR's checks ran against main as of its own head,
-# not against the result of merging it. If that guarantee is ever wanted
-# back, use a merge queue — do not reintroduce `strict` plus a refresh job.
-
+# Either workflow can finish last. Only merge once both have passed for
+# the same immutable PR head, independently of main's protection settings.
 on:
   workflow_run:
-    workflows: [CI]
-    types: [requested, completed]
+    workflows: [CI, Supply Chain]
+    types: [completed]
+    branches: ['dependabot/**']
 
-# Serialize verification for the same immutable head; completion also recovers
-# auto-merge disabled after arming and handles CI reruns (no requested event).
 concurrency:
   group: dependabot-automerge-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
-# GitHub's enablePullRequestAutoMerge mutation is a merge operation: the
-# Actions token needs both pull-requests: write and contents: write even though
-# this workflow only arms auto-merge and never pushes a commit itself.
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -36,7 +21,8 @@ jobs:
   merge:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      (github.event.action == 'requested' || github.event.workflow_run.conclusion == 'success')
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -62,6 +48,8 @@ jobs:
 
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
           if [[ $(jq -r .state <<<"$pr") != open ]] ||
+             [[ $(jq -r .draft <<<"$pr") != false ]] ||
+             [[ $(jq -r .head.ref <<<"$pr") != dependabot/* ]] ||
              [[ $(jq -r .user.login <<<"$pr") != 'dependabot[bot]' ]] ||
              [[ $(jq -r .base.ref <<<"$pr") != "$BASE_REF" ]] ||
              [[ $(jq -r .head.repo.full_name <<<"$pr") != "$GITHUB_REPOSITORY" ]] ||
@@ -77,21 +65,22 @@ jobs:
             exit 0
           fi
 
+          for workflow in ci.yml supply-chain.yml; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=1")
+            if ! jq -e '.workflow_runs[0] |
+              .head_sha == env.HEAD_SHA and .status == "completed" and .conclusion == "success"
+            ' <<<"$run" >/dev/null; then
+              echo "Waiting for $workflow to pass on $HEAD_SHA"
+              exit 0
+            fi
+          done
+
           echo "merge=true" >>"$GITHUB_OUTPUT"
           echo "pr_number=$PR_NUMBER" >>"$GITHUB_OUTPUT"
 
-      # No approval step: `main` does not require reviews, and since the repo
-      # moved into the anyhop org the org policy forbids GITHUB_TOKEN from
-      # approving at all ("GitHub Actions is not permitted to approve pull
-      # requests"). It used to succeed under the personal account, and its
-      # failure silently skipped the arming step below — nothing merged.
-      # The identity check above plus the required checks are the whole gate.
-      # GITHUB_TOKEN cannot merge changes under .github/workflows: GitHub
-      # accepts enable-auto-merge, then disables it when the merge is attempted.
-      # For those PRs only, use a repository-scoped fine-grained PAT stored as
-      # DEPENDABOT_AUTOMERGE_TOKEN, with Contents, Pull requests and Workflows
-      # read/write. Never check out PR code or expose this token to PR jobs.
-      - name: Enable auto-merge for the verified head
+      # The repository automatically deletes merged branches. Only workflow
+      # updates require a token with permission to modify workflow files.
+      - name: Rebase-merge the verified head
         if: steps.verify.outputs.merge == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -110,5 +99,5 @@ jobs:
             fi
             export GH_TOKEN="$WORKFLOW_MERGE_TOKEN"
           fi
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto \
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --rebase --match-head-commit "$HEAD_SHA"

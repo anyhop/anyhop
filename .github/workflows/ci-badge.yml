@@ -1,0 +1,54 @@
+name: README badges
+on:
+  workflow_run:
+    workflows: [CI, Publish release]
+    types: [in_progress, completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: main-ci-badge
+  cancel-in-progress: false
+
+jobs:
+  badge:
+    if: github.repository == 'anyhop/anyhop' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.name != 'CI')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          sparse-checkout: .github/scripts
+      - name: Render README badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          ci=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1" --jq '.workflow_runs[0] | if . then (.conclusion // "pending") else "unknown" end')
+          pypi=$(curl -fsSL --retry 3 https://pypi.org/pypi/anyhop/json | jq -er '.info.version | select(length > 0) | "v" + .')
+          homebrew=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/anyhop/homebrew-tap/main/Formula/anyhop.rb |
+            sed -nE 's/.*anyhop-([0-9.]+)\.tar\.gz.*/v\1/p')
+          ghcr=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' |
+            awk -F/ '$NF ~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ && !found { print $NF; found=1 }')
+          test -n "$homebrew" && test -n "$ghcr" || exit 1
+          python3 .github/scripts/badges.py "$ci" "$pypi" "$homebrew" "$ghcr"
+      - name: Publish only SVGs on the badge branch
+        shell: bash
+        run: |
+          tree=$(for svg in ci.svg pypi.svg homebrew.svg ghcr.svg license.svg; do
+            printf '100644 blob %s\t%s\n' "$(git hash-object -w "$svg")" "$svg"
+          done | git mktree)
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/ci-badge; then
+            git fetch --depth=1 origin refs/heads/ci-badge
+            if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$tree" ]]; then exit 0; fi
+            parent=(-p FETCH_HEAD)
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Refresh README badges")
+          git push origin "$commit:refs/heads/ci-badge"

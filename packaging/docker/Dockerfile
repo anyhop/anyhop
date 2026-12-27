@@ -24,6 +24,13 @@
 #   bind-mounted state dir either chown it to uid 1000 or run the root
 #   override, where the entrypoint repairs only wrong-owned entries.
 
+# Runtime requirements are exported from uv.lock here rather than committed, so
+# a dependency bump touches one file and cannot leave a stale copy behind.
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 AS requirements
+WORKDIR /src
+COPY pyproject.toml uv.lock ./
+RUN ["/uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--format", "requirements-txt", "--output-file", "/requirements.txt"]
+
 # Base images pinned by immutable digest — same discipline as the SHA-pinned
 # CI Actions. The tag rides in the reference, not a trailing comment: with a
 # digest-only `python@sha256:…` dependabot tracked the default `python` tag
@@ -49,17 +56,16 @@ RUN set -eu; \
     useradd --uid 1000 --user-group --home-dir /var/lib/anyhop --create-home \
       --shell /usr/sbin/nologin anyhop; \
     mkdir -p /etc/anyhop
-COPY packaging/docker/requirements.lock /tmp/requirements.lock
+COPY --from=requirements /requirements.txt /tmp/requirements.txt
 COPY dist/*.whl /tmp/
 RUN set -eu; \
     wheel=$(find /tmp -maxdepth 1 -name 'anyhop-*.whl' -type f); \
     [ "$(printf '%s\n' $wheel | wc -l)" = 1 ]; \
     actual=$(sha256sum "$wheel" | awk '{print $1}'); \
     [ -z "$ANYHOP_WHEEL_SHA256" ] || [ "$actual" = "$ANYHOP_WHEEL_SHA256" ]; \
-    pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock; \
+    pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt; \
     pip install --no-cache-dir --no-deps "$wheel"; \
-    python -c 'import importlib.metadata as m; assert m.version("pycountry") == "26.2.16"'; \
-    python -c 'import importlib.metadata as m; assert m.version("pyyaml") == "6.0.3"'; \
+    pip check; \
     py=$(python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")'); \
     rm -rf \
       "/usr/local/lib/python${py}/site-packages/pip" \
@@ -71,7 +77,7 @@ RUN set -eu; \
     test ! -e /usr/local/bin/pip; \
     test ! -e /usr/local/bin/pip3; \
     if ls /usr/local/bin/pip3.* >/dev/null 2>&1; then exit 1; fi; \
-    rm /tmp/*.whl /tmp/requirements.lock
+    rm /tmp/*.whl /tmp/requirements.txt
 COPY packaging/docker/entrypoint.sh /usr/local/bin/anyhop-entrypoint
 RUN chmod 0755 /usr/local/bin/anyhop-entrypoint
 

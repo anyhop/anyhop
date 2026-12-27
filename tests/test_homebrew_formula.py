@@ -4,8 +4,8 @@ Two things are guarded here:
 
 * the formula and every other native channel consume the same genuinely
   headless base wheel — no channel-specific surgery can drift; and
-* `scripts/update-homebrew-formula.py` rewrites only the formula's own
-  `url`/`sha256`, never the pinned resource blocks, and is idempotent.
+* `scripts/update-homebrew-formula.py` fills the formula's own `url`/`sha256`
+  from PyPI and its resource blocks from uv.lock, and is idempotent.
 
 The formula itself is exercised by `brew test` on clean runners in the tap; this
 suite is the in-repo artifact assertion that keeps the two from drifting.
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -71,24 +72,30 @@ def test_formula_relies_on_the_shared_headless_wheel(formula_text):
     assert 'assert_path_exists "#{site}/assets/index.html"' in test_block
 
 
-def test_pinned_resources_match_the_lockfile(formula_text):
-    """Every `resource` sha256 in the formula matches the sdist hash uv.lock
-    records, so the brew build resolves the same dependency bytes as the wheel.
-    """
-    lock = (ROOT / "uv.lock").read_text()
-    resources = re.findall(
-        r'resource "([^"]+)" do\n\s*url "[^"]+"\n\s*sha256 "([0-9a-f]{64})"',
-        formula_text,
+def test_release_pins_resources_from_the_lockfile(formula_text):
+    """The tap formula gets every runtime dependency's sdist from uv.lock, even
+    when the pins committed here lag it (Dependabot only edits uv.lock)."""
+    mod = _load_updater()
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    stale = re.sub(r'sha256 "[0-9a-f]{64}"', f'sha256 "{"0" * 64}"', formula_text)
+    out = mod.rewrite_resources(stale, lock)
+    sdists = {p["name"]: p["sdist"] for p in lock["package"] if "sdist" in p}
+    pins = re.findall(
+        r'resource "([^"]+)" do\n\s*url "([^"]+)"\n\s*sha256 "([0-9a-f]{64})"', out
     )
-    assert {name for name, _ in resources} == {"packaging", "pyyaml", "pycountry"}
-    for name, sha in resources:
-        block = re.search(
-            rf'name = "{name}"\n.*?sdist = \{{[^}}]*?hash = "sha256:([0-9a-f]{{64}})"',
-            lock,
-            re.DOTALL,
-        )
-        assert block, f"{name} not found in uv.lock"
-        assert block.group(1) == sha, f"{name} sha256 drifted from uv.lock"
+    assert {name for name, _, _ in pins} == {"packaging", "pyyaml", "pycountry"}
+    for name, url, sha in pins:
+        assert url == sdists[name]["url"]
+        assert f"sha256:{sha}" == sdists[name]["hash"]
+    # The package's own source is not a resource and stays as it was.
+    assert out.count("0" * 64) == 1
+
+
+def test_release_rejects_a_missing_resource(formula_text):
+    mod = _load_updater()
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    with pytest.raises(mod.UpdateError, match="runtime"):
+        mod.rewrite_resources(formula_text.replace('"pyyaml"', '"other"'), lock)
 
 
 # ---- the release updater ----------------------------------------------------
@@ -104,9 +111,8 @@ def test_updater_rewrites_only_the_source_url_and_sha(formula_text):
     assert f'url "{url}"' in out
     assert f'sha256 "{sha}"' in out
     # ...and the resource pins are untouched.
-    assert "d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f" in out
-    assert "5b6027d453fcd6060112b951dd010f01f168b51b4bf8a1f1fc8c95c8d94a0801" in out
-    assert "94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79" in out
+    resources = formula_text[formula_text.index("\n  resource ") :]
+    assert out.endswith(resources)
     # Exactly one url/sha256 changed: the resources still hold their own values.
     assert out.count(f'sha256 "{sha}"') == 1
 

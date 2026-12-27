@@ -15,7 +15,9 @@ cleanup() {
 trap cleanup EXIT
 
 python3 -m venv "$work/venv"
-"$work/venv/bin/pip" install --require-hashes -r "$root/packaging/docker/requirements.lock"
+uv export --project "$root" --frozen --no-dev --no-emit-project \
+	--format requirements-txt --output-file "$work/requirements.txt" >/dev/null
+"$work/venv/bin/pip" install --require-hashes -r "$work/requirements.txt"
 "$work/venv/bin/pip" install --no-deps "$artifact"
 
 export ANYHOP_HOME="$work/state"

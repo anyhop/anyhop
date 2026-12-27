@@ -28,10 +28,6 @@ jobs:
           cache-suffix: lint-py3.14
       - run: uv lock --check
       - run: uv sync --locked --all-extras
-      - name: Verify Docker runtime export matches the lock
-        run: |
-          uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file packaging/docker/requirements.lock
-          git diff --exit-code -- packaging/docker/requirements.lock
       - name: Check lint (incl. flake8-bandit security rules)
         run: |
           uv run ruff check

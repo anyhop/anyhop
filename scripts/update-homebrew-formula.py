@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Fill the `anyhop` Homebrew formula's top-level `url`/`sha256` from a published
-`anyhop` sdist.
+"""Fill the `anyhop` Homebrew formula: its own source from a published `anyhop`
+sdist, and its dependency resources from uv.lock.
 
 Every release, the `homebrew-tap` tap's formula must point at the exact sdist
 that passed the tag publish gate and reached PyPI. This script reads the sdist's
 URL and SHA-256 straight from PyPI's JSON API (the digest PyPI recorded for the
 uploaded file — never one this script computes) and rewrites the *first*
-`url`/`sha256` pair in the formula, i.e. the package's own source. The resource
-pins (packaging, PyYAML, pycountry) sit after the first `resource "` line and
-are left untouched.
+`url`/`sha256` pair in the formula, i.e. the package's own source. Every
+`resource` block is then pinned to the sdist uv.lock records for it, so the pins
+committed in the formula may lag the lockfile without reaching the tap.
 
 Run it against a version only after that version exists on PyPI:
 
@@ -28,13 +28,14 @@ import argparse
 import json
 import re
 import sys
+import tomllib
 import urllib.request
 from pathlib import Path
 
 PACKAGE = "anyhop"
-DEFAULT_FORMULA = (
-    Path(__file__).resolve().parents[1] / "packaging" / "homebrew" / "anyhop.rb"
-)
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_FORMULA = ROOT / "packaging" / "homebrew" / "anyhop.rb"
+LOCKFILE = ROOT / "uv.lock"
 
 
 class UpdateError(RuntimeError):
@@ -90,6 +91,28 @@ def rewrite_source(text: str, url: str, sha256: str) -> str:
     return head + tail
 
 
+def rewrite_resources(text: str, lock: dict) -> str:
+    """Pin every `resource` block to the sdist ``lock`` (parsed uv.lock) records."""
+    packages = {p["name"]: p for p in lock["package"]}
+    wanted = {d["name"] for d in packages[PACKAGE]["dependencies"]}
+    pattern = re.compile(
+        r'(  resource "([^"]+)" do\n\s*url ")[^"]*("\n\s*sha256 ")[^"]*(")'
+    )
+    found = {m.group(2) for m in pattern.finditer(text)}
+    if found != wanted:
+        raise UpdateError(
+            f"formula resources {sorted(found)} do not match the runtime "
+            f"dependencies in uv.lock {sorted(wanted)}"
+        )
+
+    def pin(m: re.Match[str]) -> str:
+        sdist = packages[m.group(2)]["sdist"]
+        sha = sdist["hash"].removeprefix("sha256:")
+        return f"{m.group(1)}{sdist['url']}{m.group(3)}{sha}{m.group(4)}"
+
+    return pattern.sub(pin, text)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -116,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
 
     url, sha256 = _fetch_sdist(version)
     updated = rewrite_source(text, url, sha256)
+    updated = rewrite_resources(updated, tomllib.loads(LOCKFILE.read_text()))
 
     if args.output == "-":
         sys.stdout.write(updated)

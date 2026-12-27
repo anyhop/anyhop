@@ -38,11 +38,6 @@ jobs:
       - name: Sync locked environment
         run: uv sync --locked
 
-      - name: Verify Docker runtime export matches the lock
-        run: |
-          uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file packaging/docker/requirements.lock
-          git diff --exit-code -- packaging/docker/requirements.lock
-
       - name: Verify tag matches pyproject.toml version
         run: |
           tag="${GITHUB_REF_NAME#v}"

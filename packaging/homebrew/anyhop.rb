@@ -4,11 +4,10 @@
 # copy of it; the release workflow updates the tap's copy only after the
 # matching `anyhop` release exists on PyPI, using
 # `scripts/update-homebrew-formula.py` to fill the `url`/`sha256` below with the
-# digest PyPI recorded for the published sdist. The resource pins are taken from
-# uv.lock (tests/test_homebrew_formula.py keeps them from drifting).
+# digest PyPI recorded for the published sdist, and the resource pins with the
+# sdists uv.lock records.
 #
-# The `url`/`sha256` committed here are whatever release they were last filled
-# with (they lag on purpose: the rewrite lands only in the tap's copy, never
+# The pins committed here are whatever they were last filled with (they lag on purpose: the rewrite lands only in the tap's copy, never
 # back in this repo). Install from the tap (`brew install anyhop/tap/anyhop`),
 # not from this file — a direct install from this checkout builds a stale
 # version.
@@ -29,10 +28,8 @@ class Anyhop < Formula
   depends_on "libyaml"
   depends_on "python@3.14"
 
-  # Runtime dependencies, pinned by checksum from uv.lock. Regenerate with
-  # `brew update-python-resources --extra-packages packaging` whenever the
-  # locked versions change (`packaging` is otherwise treated as bootstrap
-  # tooling and omitted).
+  # Runtime dependencies. The release fills these pins from uv.lock; only
+  # adding or removing a dependency needs an edit here.
   resource "packaging" do
     url "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz"
     sha256 "94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79"

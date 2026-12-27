@@ -8,7 +8,6 @@ from pathlib import Path
 # Background and foreground pairs with at least 4.5:1 contrast.
 GREEN = ("#44BB00", "#1F2328")
 RED = ("#E05D44", "#090C10")
-AMBER = ("#D97706", "#1F2328")
 GRAY = ("#6E7781", "#FFFFFF")
 BLUE = ("#2563EB", "#FFFFFF")
 
@@ -99,11 +98,7 @@ def badge(label, value, colors, height=28):
 def status(label, conclusion):
     if conclusion == "success":
         return badge(label, "passing", GREEN)
-    if conclusion in {"failure", "timed_out", "action_required", "startup_failure"}:
-        return badge(label, "failing", RED)
-    if conclusion in {None, "pending", "queued", "in_progress", "waiting"}:
-        return badge(label, "pending", AMBER)
-    return badge(label, conclusion or "unknown", GRAY)
+    return badge(label, "failing", RED)
 
 
 if __name__ == "__main__":

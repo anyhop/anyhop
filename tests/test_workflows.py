@@ -260,6 +260,20 @@ def test_ci_cancels_superseded_work_and_jobs_are_bounded():
                 assert "timeout-minutes" in job, f"{name}.{job_name} has no timeout"
 
 
+def test_badge_refresh_waits_for_a_successful_release():
+    """A tag, PyPI upload or image appears before a release completes; release
+    badges may only move after the Publish release workflow succeeded."""
+    wf = _load("ci-badge.yml")
+    condition = wf["jobs"]["badge"]["if"]
+    assert "github.event.workflow_run.name == 'Publish release'" in condition
+    assert "github.event.workflow_run.conclusion == 'success'" in condition
+    render = "\n".join(step.get("run", "") for _job, step in _steps(wf))
+    assert "actions/workflows/publish.yml/runs" in render
+    assert "pypi.org/pypi/anyhop/json" not in render
+    assert "homebrew-tap/main/Formula/anyhop.rb" not in render
+    assert "git ls-remote --tags" not in render
+
+
 def test_stable_release_stages_and_verifies_the_pinned_installer():
     wf = _load("publish.yml")
     steps = wf["jobs"]["github-release"]["steps"]

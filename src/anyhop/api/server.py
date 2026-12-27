@@ -1151,8 +1151,11 @@ class _Handler(BaseHTTPRequestHandler):
         ``ok``/``sing_box`` make the one endpoint consumers poll tell the
         truth; ``runtime`` carries the daemon's published sing-box status
         ("degraded", "crash_looping", …). Cheap and unauthenticated: a
-        pidfile liveness check plus one small info-file read — no probes, and
-        nothing an unauthenticated caller shouldn't see.
+        pidfile liveness check, one small info-file read, and the cached
+        process census — no probes, and nothing an unauthenticated caller
+        shouldn't see. A process-table scan per request would let any caller
+        burn CPU, so a fresh one runs only to confirm a count above one (a
+        cached scan can straddle a restart and list both generations).
         """
         nonce = (query.get("nonce") or [""])[0]
         if not nonce or len(nonce) > 128:
@@ -1163,7 +1166,11 @@ class _Handler(BaseHTTPRequestHandler):
         runner = runtime_backend()
         up = runner.is_running()
         singbox_pid = singbox.pidfile_pid() if up else None
-        processes = len(singbox.census(vouched=singbox_pid, verified=True, fresh=True))
+        processes = len(singbox.census(vouched=singbox_pid, verified=True))
+        if processes > 1:
+            processes = len(
+                singbox.census(vouched=singbox_pid, verified=True, fresh=True)
+            )
         info = daemon.daemon_info() or {}
         self._json(
             200,

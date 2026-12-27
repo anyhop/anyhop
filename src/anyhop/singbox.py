@@ -566,12 +566,15 @@ def _socket_count(pid: int) -> int | None:
 
     Status and health call this on their poll. ``lsof`` is too slow to run
     there; hosts without procfs report ``None`` and the pid list still stands.
+    So does a process whose descriptors this user may not list: another user's,
+    or a sing-box holding file capabilities (TUN mode).
     """
-    fd_dir = Path(f"/proc/{pid}/fd")
-    if not fd_dir.is_dir():
+    try:
+        fds = list(Path(f"/proc/{pid}/fd").iterdir())
+    except OSError:
         return None
     count = 0
-    for fd in fd_dir.iterdir():
+    for fd in fds:
         try:
             if os.readlink(fd).startswith("socket:"):
                 count += 1
@@ -613,7 +616,9 @@ def census(
 
     Pass ``verified=True`` with the pid a caller already proved (status and
     health just called ``running_pid``) so this does not verify it again.
-    ``fresh`` skips the short scan cache; health checks do, status polls do not.
+    ``fresh`` skips the short scan cache; ``anyhop health`` does, status polls
+    do not, and the unauthenticated ``/health`` route does only to confirm a
+    cached count above one.
     """
     try:
         if not verified:
@@ -705,8 +710,9 @@ def _drop_unverified_pidfile() -> None:
 def _listen_pids(port: int) -> list[int] | None:
     """PIDs listening on TCP ``port``, or None when the host can't be asked.
 
-    None is "could not tell", which is different from an empty list. Callers
-    that renumber ports treat "could not tell" as the old recovery.
+    None is "could not tell". An empty list means no listener was found, or
+    one whose owner this user may not inspect. Neither names a foreign holder,
+    so :func:`port_holder` reports both as ``unknown``.
     """
     tcp = Path("/proc/net/tcp")
     if tcp.exists():

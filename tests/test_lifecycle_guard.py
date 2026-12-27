@@ -232,6 +232,21 @@ def test_status_and_health_accept_a_backend_with_only_is_running(monkeypatch):
     assert health["ok"] is True
 
 
+def test_census_keeps_a_process_whose_descriptors_are_unreadable(monkeypatch):
+    """Linux hides /proc/<pid>/fd for a sing-box with file capabilities. Losing
+    the socket count is fine; losing the row would hide a stray from health."""
+
+    def denied(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(singbox, "managed_pids", lambda: [2**30, 2**30 + 1])
+    monkeypatch.setattr(singbox.Path, "is_dir", lambda self: True)
+    monkeypatch.setattr(singbox.Path, "iterdir", denied)
+    rows = singbox.census(verified=True, fresh=True)
+    singbox.invalidate_scan_cache()
+    assert [row["sockets"] for row in rows] == [None, None]
+
+
 def test_pidfile_unlink_ignores_a_replaced_record():
     path = singbox._pid_path()
     path.write_text(json.dumps({"pid": 1, "start": "x"}))

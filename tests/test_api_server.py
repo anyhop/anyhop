@@ -2106,6 +2106,37 @@ def test_health_reports_the_data_plane(live, monkeypatch):
     assert payload["processes"] == 2
 
 
+def test_health_does_not_scan_the_process_table_per_request(live, monkeypatch):
+    """The route is unauthenticated, so its cost must not scale with callers:
+    repeats are served from the scan cache, and only a count above one (which
+    a cached scan straddling a restart can fake) pays for a fresh look."""
+    from anyhop import singbox
+
+    base, _ = live
+    pids: list[int] = []
+    scans: list[int] = []
+
+    def scan():
+        scans.append(1)
+        return list(pids)
+
+    monkeypatch.setattr(singbox, "managed_pids", scan)
+    monkeypatch.setattr("anyhop.singbox.Runner.is_running", lambda self: True)
+    singbox.invalidate_scan_cache()
+    try:
+        for n in range(5):
+            assert _req(f"{base}/health?nonce=n{n}")[0] == 200
+        assert len(scans) == 1
+
+        # a cached double count that a fresh scan no longer sees is not reported
+        singbox._scan_cache["pids"] = [2**30, 2**30 + 1]  # above any real pid
+        payload = json.loads(_req(base + "/health?nonce=x")[1])
+        assert payload["processes"] == 0 and payload["ok"] is True
+        assert len(scans) == 2
+    finally:
+        singbox.invalidate_scan_cache()
+
+
 def test_wait_until_serving_verifies_the_listener(live, monkeypatch):
     base, _ = live
     api = server.control_api()

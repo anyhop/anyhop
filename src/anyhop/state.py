@@ -814,6 +814,17 @@ def _write_raw(data: dict) -> None:
     )
 
 
+def _declare_port(entry: dict) -> None:
+    """Mark a channel's or the router's port as explicitly declared.
+
+    A declaration replaces the automatic allocation, so the remembered home
+    port goes with it: kept, it would pull the port back to a long-abandoned
+    number once the declaration is dropped again.
+    """
+    entry["port_explicit"] = True
+    entry.pop("port_home", None)
+
+
 @contextmanager
 def transaction():
     """Exclusive read-modify-write of state.json under an OS file lock.
@@ -1018,7 +1029,7 @@ class Store:
                 if port and port != int(ch.get("port") or 0):
                     ch["port"] = _claim_port(data, port, exclude=(provider, cid))
                 if port:
-                    ch["port_explicit"] = True
+                    _declare_port(ch)
                 if label:  # explicit override; otherwise the existing label stays
                     ch["label"] = label
                 # A re-import is human intervention: forget any reconnect give-up
@@ -1971,7 +1982,7 @@ class Store:
                                 data, port, exclude=(provider, cid)
                             )
                         if port:
-                            ch["port_explicit"] = True
+                            _declare_port(ch)
                         if label:  # explicit override; otherwise keep the old
                             ch["label"] = label
                         if enabled:
@@ -2016,7 +2027,7 @@ class Store:
                     raise PortInUseError(router_port, used[router_port])
                 router["port"] = router_port
             if router_port:
-                router["port_explicit"] = True
+                _declare_port(router)
         self.data = _read_raw()
         return summary
 
@@ -2270,7 +2281,7 @@ class Store:
                                 data, port, exclude=(provider, cid)
                             )
                         if port:
-                            ch["port_explicit"] = True
+                            _declare_port(ch)
                         else:
                             ch.pop("port_explicit", None)
                         if label:
@@ -2302,7 +2313,7 @@ class Store:
                     raise PortInUseError(router_port, used[router_port])
                 router["port"] = router_port
             if router_port:
-                router["port_explicit"] = True
+                _declare_port(router)
             else:  # bundle no longer declares it: back to automatic
                 router.pop("port_explicit", None)
         self.data = _read_raw()
@@ -2366,7 +2377,7 @@ class Store:
             router = data.setdefault("router", _router_blank())
             if router_port:
                 router["port"] = router_port
-                router["port_explicit"] = True
+                _declare_port(router)
             # Declared ports are already in place, so the duplicate check and
             # the fresh allocations below both see them. Ports for new
             # identities are allocated only after the old channel set is gone,

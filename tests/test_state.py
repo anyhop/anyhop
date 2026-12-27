@@ -794,6 +794,38 @@ def test_restore_leaves_a_home_port_that_is_still_taken():
         held.close()
 
 
+def test_declaring_a_port_forgets_the_automatic_home_port():
+    """auto -> pushed aside -> declared -> undeclared must stay where it was
+    declared, not jump back to the port the first allocation picked."""
+    spec = {"country": "US", "city": "", "wg": dict(WG)}
+    store = Store.load()
+    store.sync_setup({"customized": {"c1": spec}}, [], None, None)
+    original = store.get_channel("customized", "c1").port
+    router_original = store.ensure_router_port()
+    store.reallocate_channel_ports({original, router_original})
+
+    probes = [socket.socket(), socket.socket()]
+    try:
+        for probe in probes:
+            probe.bind(("127.0.0.1", 0))
+        declared, router_declared = (p.getsockname()[1] for p in probes)
+    finally:
+        for probe in probes:
+            probe.close()
+    store.sync_setup(
+        {"customized": {"c1": {**spec, "port": declared}}},
+        [],
+        None,
+        None,
+        router_port=router_declared,
+    )
+    store.sync_setup({"customized": {"c1": spec}}, [], None, None)
+
+    assert Store.load().restore_home_ports() == []
+    assert Store.load().get_channel("customized", "c1").port == declared
+    assert Store.load().router["port"] == router_declared
+
+
 def test_config_signature_tracks_router_changes():
     from anyhop.state import _read_raw
 

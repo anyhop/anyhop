@@ -28,25 +28,12 @@ def test_only_successful_check_completions_trigger_merge():
     assert "conclusion == 'success'" in workflow["jobs"]["merge"]["if"]
 
 
-@pytest.mark.parametrize(
-    "files,token,expected_token",
-    [
-        ("uv.lock", "", "actions-token"),
-        ("uv.lock", "workflow-token", "actions-token"),
-        (".github/workflows/publish.yml", "workflow-token", "workflow-token"),
-        ("docs/api.md\n.github/workflows/ci.yml", "workflow-token", "workflow-token"),
-        (".github/workflows/publish.yml", "", None),
-    ],
-)
-def test_merge_uses_workflow_permission_only_when_needed(
-    tmp_path, files, token, expected_token
-):
+@pytest.mark.parametrize("token", ["merge-token", ""])
+def test_merge_uses_the_token_that_triggers_ci_on_main(tmp_path, token):
     gh = tmp_path / "gh"
     gh.write_text("""#!/usr/bin/env python3
 import json, os, pathlib, sys
-if sys.argv[1] == "api":
-    print(os.environ["TEST_CHANGED_FILES"])
-elif sys.argv[1:3] == ["pr", "merge"]:
+if sys.argv[1:3] == ["pr", "merge"]:
     pathlib.Path(os.environ["TEST_MERGE_RECORD"]).write_text(json.dumps({
         "token": os.environ["GH_TOKEN"], "args": sys.argv[1:]
     }))
@@ -57,24 +44,25 @@ else:
     record = tmp_path / "merge.json"
     step = _workflow()["jobs"]["merge"]["steps"][-1]
     assert step["if"] == "steps.verify.outputs.merge == 'true'"
+    # GITHUB_TOKEN pushes start no workflows, so main would go untested.
+    assert step["env"]["GH_TOKEN"] == "${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}"
+    assert "write" not in _workflow()["permissions"].values()
     result = subprocess.run(
         ["bash", "-c", step["run"]],
         env={
             **os.environ,
             "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
-            "GH_TOKEN": "actions-token",
-            "WORKFLOW_MERGE_TOKEN": token,
+            "GH_TOKEN": token,
             "GITHUB_REPOSITORY": "anyhop/anyhop",
             "PR_NUMBER": "56",
             "HEAD_SHA": "a" * 40,
-            "TEST_CHANGED_FILES": files,
             "TEST_MERGE_RECORD": str(record),
         },
         capture_output=True,
         text=True,
         timeout=5,
     )
-    if expected_token is None:
+    if not token:
         assert result.returncode == 1
         assert "::error::" in result.stdout
         assert "DEPENDABOT_AUTOMERGE_TOKEN" in result.stdout
@@ -82,7 +70,7 @@ else:
     else:
         assert result.returncode == 0, result.stderr
         merged = json.loads(record.read_text())
-        assert merged["token"] == expected_token
+        assert merged["token"] == token
         assert merged["args"] == [
             "pr",
             "merge",
@@ -93,8 +81,7 @@ else:
             "--match-head-commit",
             "a" * 40,
         ]
-    assert "actions-token" not in result.stdout + result.stderr
-    assert "workflow-token" not in result.stdout + result.stderr
+    assert "merge-token" not in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize(

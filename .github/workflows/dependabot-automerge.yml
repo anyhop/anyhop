@@ -14,8 +14,8 @@ concurrency:
 
 permissions:
   actions: read
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 jobs:
   merge:
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # `workflow_run` has a write-capable token, so never check out or run
+      # `workflow_run` can read the merge token, so never check out or run
       # code from the PR. Trust only GitHub API data and exact immutable SHAs.
       - name: Verify Dependabot identity
         id: verify
@@ -78,26 +78,21 @@ jobs:
           echo "merge=true" >>"$GITHUB_OUTPUT"
           echo "pr_number=$PR_NUMBER" >>"$GITHUB_OUTPUT"
 
-      # The repository automatically deletes merged branches. Only workflow
-      # updates require a token with permission to modify workflow files.
+      # The repository automatically deletes merged branches. GitHub starts no
+      # workflows for a push made with GITHUB_TOKEN, so merging with it would
+      # leave main without CI on the combined result; it also cannot merge
+      # changes to workflow files.
       - name: Rebase-merge the verified head
         if: steps.verify.outputs.merge == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WORKFLOW_MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ steps.verify.outputs.pr_number }}
         run: |
           set -euo pipefail
-          files=$(gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
-            --jq '.[].filename')
-          if grep -q '^\.github/workflows/' <<<"$files"; then
-            if [[ -z "$WORKFLOW_MERGE_TOKEN" ]]; then
-              echo "::error::Workflow changes require DEPENDABOT_AUTOMERGE_TOKEN with Contents, Pull requests and Workflows write permissions. GITHUB_TOKEN cannot merge this PR."
-              exit 1
-            fi
-            export GH_TOKEN="$WORKFLOW_MERGE_TOKEN"
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Merging requires DEPENDABOT_AUTOMERGE_TOKEN with Contents, Pull requests and Workflows write permissions."
+            exit 1
           fi
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --rebase --match-head-commit "$HEAD_SHA"

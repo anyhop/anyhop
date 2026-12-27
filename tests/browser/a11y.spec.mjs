@@ -69,6 +69,22 @@ test("keyboard-only: navigate pages, drive a dialog, flip a toggle", async ({
   expect(await inDialog()).toBe(true);
   for (let i = 0; i < 12; i += 1) await page.keyboard.press("Tab");
   expect(await inDialog()).toBe(true); // trapped, even after cycling past the end
+  // a routes re-render while the dialog is open replaces the add-rule node —
+  // the dialog must still return focus to the rebuilt row on Escape.
+  const status = await page.evaluate(async () => {
+    const res = await fetch("/api/v1/channels/nordvpn/wg_us_new_york_1/label", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: "NYC" }),
+    });
+    return res.status;
+  });
+  expect(status).toBe(200);
+  const viaChip = page
+    .locator(".rule-row[data-id]", { hasText: "Streaming" })
+    .locator(".rule-via .vch");
+  await expect(viaChip).toHaveText("NYC", { timeout: 10_000 });
+  expect(await inDialog()).toBe(true); // trapped after the background rebuild
   await page.keyboard.press("Escape");
   await expect(page.locator(".overlay")).toHaveCount(0);
   await expect(page.locator("[data-add-rule]")).toBeFocused();

@@ -108,4 +108,4 @@ if __name__ == "__main__":
     (output / "pypi.svg").write_text(badge("PyPI", pypi, BLUE))
     (output / "homebrew.svg").write_text(badge("Homebrew", homebrew, BLUE))
     (output / "ghcr.svg").write_text(badge("ghcr.io", ghcr, BLUE))
-    (output / "license.svg").write_text(badge("License", "MIT", GRAY))
+    (output / "license.svg").write_text(badge("License", "MITNC-1.0", GRAY))

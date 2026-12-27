@@ -8,8 +8,13 @@ version = "0.1.23"
 description = "A universal VPN client that manages multiple VPN connections with rule-based routing."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license = "LicenseRef-MITNC-1.0"
+license-files = [
+    "LICENSE",
+    "LICENSES/LicenseRef-MITNC-1.0.txt",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+]
 authors = [{ name = "zydo" }]
 keywords = ["vpn", "sing-box", "nordvpn", "wireguard", "proxy", "gateway"]
 classifiers = [
@@ -19,7 +24,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
     "Topic :: System :: Networking",

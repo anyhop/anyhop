@@ -1,6 +1,6 @@
 // Dashboard page: the consolidated control surface (entrypoint, channels, routes).
 
-import { api, esc, toast, modal, confirmDialog, customSelectHTML, wireCustomSelects, bytes, mbps, node } from "./core.js";
+import { api, esc, toast, modal, confirmDialog, customSelectHTML, wireCustomSelects, bytes, mbps, node, focusSelector } from "./core.js";
 
 const GAUGE = `<svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="m13.4 10.6 2.6-2.6"/><path d="M3.5 18a9 9 0 1 1 17 0"/></svg>`;
 const GRIP = `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>`;
@@ -782,14 +782,11 @@ function renderRoutes() {
 }
 
 // A selector that finds the focused element inside ``root`` again after a
-// rebuild — by its id, else its data-* attributes (every focusable control in
-// a re-rendered panel carries one) — or null when focus is elsewhere.
+// rebuild, or null when focus is elsewhere.
 function focusKey(root) {
   const active = document.activeElement;
   if (!active || active === root || !root.contains(active)) return null;
-  if (active.id) return `#${CSS.escape(active.id)}`;
-  const attrs = [...active.attributes].filter((a) => a.name.startsWith("data-"));
-  return attrs.length ? attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("") : null;
+  return focusSelector(active);
 }
 
 // ---- rule-match tracer -------------------------------------------------------

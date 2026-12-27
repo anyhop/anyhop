@@ -14,6 +14,16 @@ export function node(html) {
   return t.content.firstElementChild;
 }
 
+// A selector that finds a control again after its container re-renders — by id,
+// else its data-* attributes (every focusable control in a rebuilt panel
+// carries one) — or null when the node has neither.
+export function focusSelector(node) {
+  if (!node || node === document.body) return null;
+  if (node.id) return `#${CSS.escape(node.id)}`;
+  const attrs = [...node.attributes].filter((a) => a.name.startsWith("data-"));
+  return attrs.length ? attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("") : null;
+}
+
 // --- API: same-origin, cookie auth. Returns { ok, data, error }. ---
 async function req(method, path, body, options = {}) {
   const opt = { method, headers: {}, signal: options.signal };
@@ -116,6 +126,7 @@ const dialogClosers = new Set();
 
 function dialogA11y(root, finish) {
   const previous = document.activeElement;
+  const previousSelector = focusSelector(previous);
   const background = [...document.body.children].filter((child) => child !== root);
   background.forEach((child) => { child.inert = true; });
   dialogClosers.add(finish);
@@ -136,7 +147,14 @@ function dialogA11y(root, finish) {
     dialogClosers.delete(finish);
     document.removeEventListener("keydown", onKey);
     background.forEach((child) => { child.inert = false; });
-    if (previous?.isConnected) previous.focus();
+    // The panel that held focus may have re-rendered while the dialog was
+    // open (routes/status polls); re-find the control when it was replaced.
+    let target = previous;
+    if (!target?.isConnected) {
+      const matches = previousSelector ? document.querySelectorAll(previousSelector) : [];
+      target = matches.length === 1 ? matches[0] : null;
+    }
+    if (target?.isConnected) target.focus();
   };
 }
 

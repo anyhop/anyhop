@@ -7,7 +7,7 @@
   <a href="https://pypi.org/project/anyhop/"><img alt="PyPI" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/pypi.svg"></a>
   <a href="https://github.com/anyhop/homebrew-tap"><img alt="Homebrew" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/homebrew.svg"></a>
   <a href="https://github.com/anyhop/anyhop/pkgs/container/anyhop"><img alt="ghcr.io" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/ghcr.svg"></a>
-  <a href="https://github.com/anyhop/anyhop/blob/main/LICENSE"><img alt="License" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/license.svg"></a>
+  <a href="https://github.com/anyhop/anyhop/blob/main/LICENSE"><img alt="License: MITNC-1.0" src="https://raw.githubusercontent.com/anyhop/anyhop/main/.github/badges/license.svg"></a>
 </p>
 
 # anyhop
@@ -231,4 +231,4 @@ See the **[Security model](docs/security.md)**.
 
 ## License
 
-MIT
+[MITNC-1.0](https://github.com/anyhop/anyhop/blob/main/LICENSE) (MIT + NO CLAUDE) · Source-available. All rights are reserved against Anthropic, PBC and its affiliates for any use of this work, including training, evaluation and distillation; independent users may use anyhop with their own chosen tools (section 2(c)). See [LICENSE](https://github.com/anyhop/anyhop/blob/main/LICENSE) for the complete terms, [AI_POLICY.md](https://github.com/anyhop/anyhop/blob/main/AI_POLICY.md) for the AI use policy, and [THIRD_PARTY_NOTICES.md](https://github.com/anyhop/anyhop/blob/main/THIRD_PARTY_NOTICES.md) for third-party components.

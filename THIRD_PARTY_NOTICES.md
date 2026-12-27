@@ -43,7 +43,7 @@ involved when you run it:
   naming/association clause.
 
 anyhop runs the unmodified sing-box binary as a **separate process** (it never
-links against or embeds sing-box), so anyhop itself remains under the MIT
+links against or embeds sing-box), so anyhop itself remains under the MITNC-1.0
 License. sing-box is a separate work distributed under the GPL-3.0-or-later:
 
 ```

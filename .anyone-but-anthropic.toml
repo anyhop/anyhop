@@ -1,0 +1,5 @@
+profile = "training-only"
+robots = "docs/robots.txt"
+host = "anyhop.github.io"
+holder = "zydo"
+year = 2026

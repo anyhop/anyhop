@@ -17,8 +17,8 @@ info:
     logout, the `/` page and assets) are internal and not part of this
     contract.
   license:
-    name: MIT
-    identifier: MIT
+    name: MITNC-1.0
+    identifier: LicenseRef-MITNC-1.0
 
 servers:
   - url: http://{host}:{port}

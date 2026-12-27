@@ -24,7 +24,7 @@ class Anyhop < Formula
   homepage "https://github.com/anyhop/anyhop"
   url "https://files.pythonhosted.org/packages/96/fe/63196332a103c722b4a4260b94edc44ff43cdf20e1bd74055ca610e20498/anyhop-0.1.8.tar.gz"
   sha256 "caa34f0fd785dc8722abba22bfbe62912d8983af15268d7362c0fdfbdde20505"
-  license "MIT"
+  license :cannot_represent
 
   depends_on "libyaml"
   depends_on "python@3.14"

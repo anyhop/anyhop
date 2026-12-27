@@ -36,7 +36,7 @@ RUN ["/uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--format", "
 # digest-only `python@sha256:…` dependabot tracked the default `python` tag
 # and offered the full (non-slim) image. The digest is the multi-arch
 # manifest list.
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 ARG ANYHOP_WHEEL_SHA256
 LABEL org.opencontainers.image.anyhop-wheel-sha256=$ANYHOP_WHEEL_SHA256
 # Apply Debian security updates at build time. The pin above freezes the base

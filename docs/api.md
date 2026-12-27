@@ -66,12 +66,14 @@ contract** for API clients.
 
 `GET /health?nonce=<string≤128>` is unauthenticated and answers
 `{"proof": <HMAC(secret, "health:"+nonce)>, "ok": <bool>, "sing_box":
-"running"|"stopped", "runtime": {…}|null}` — proof the process behind the
-port is anyhop, without transporting the secret, plus the data plane's state.
+"running"|"stopped", "processes": <int>, "runtime": {…}|null}` — proof the
+process behind the port is anyhop, without transporting the secret, plus the data plane's state.
 An answering API only proves the *daemon* is alive; `ok` is true only while
-sing-box is also running — while it is `false`, every channel proxy port is
-down, so consumers should alert on it (`runtime` carries the daemon's
-published sing-box status: `degraded`, `crash_looping`, …). Use it (or the
+sing-box is also running and `processes` — how many sing-box processes run
+this home's config — is not above one. Alert when it is `false`: either every
+channel proxy port is down, or a stray sing-box is holding provider tunnels
+(`runtime` carries the daemon's published sing-box status: `degraded`,
+`crash_looping`, …). Use it (or the
 Docker image's built-in `HEALTHCHECK`, which fails on the same condition) to
 gate dependents; a plain `HEAD /health` works as a liveness probe.
 

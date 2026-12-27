@@ -92,8 +92,8 @@ UI), or set `ANYHOP_BUNDLE=none` to declare the no-bundle profile explicitly.
   wireguard-go crash with `sendmmsg: message too long`. Operators who know
   their end-to-end path can raise it with `ANYHOP_WG_MTU`.
 - **HEALTHCHECK** runs `anyhop health` with a strict exit code. Proxy mode checks
-  daemon + sing-box liveness. The gateway profile additionally gates on its
-  declared fail-closed policy, accepted runtime generation, TUN interface,
+  daemon + sing-box liveness and that no second sing-box is running. The gateway
+  profile additionally gates on its declared fail-closed policy, accepted runtime generation, TUN interface,
   control API, privileges, and a viable channel.
 
 ## Configuration: the bundle is the desired state

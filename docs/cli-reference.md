@@ -804,8 +804,8 @@ human rendering is a summary.
   is skipped entirely on non-TTY runs, in containers, under a supervisor, or
   when a unit already exists — and a skipped offer is not a spent one.
 - **`anyhop stop`** — stop the runtime. Channels stay in config; only the processes stop.
-- **`anyhop restart`** — stop then start. Also clears any `Reconnect failed` flags so
-  dead channels are retried from scratch.
+- **`anyhop restart`** — stop then start. Also clears any `Reconnect failed` flags
+  and the [restart budget](#recovery), so dead channels are retried from scratch.
 
 ```bash
 anyhop start
@@ -865,10 +865,11 @@ always have.
 ## `anyhop health [--json]`
 
 A **cheap liveness probe with a strict exit code**: `0` when the daemon is
-running and sing-box is up, `1` otherwise. Built for machines — container
-`HEALTHCHECK`s, cron, monitoring — where [`anyhop status`](#anyhop-status) is the
-human/diagnostic view. No probes and no network I/O: two pidfile checks and a
-state read.
+running and exactly one sing-box runs this home's config, `1` otherwise — a
+second one is a stray holding provider tunnels anyhop does not track. Built
+for machines — container `HEALTHCHECK`s, cron, monitoring — where
+[`anyhop status`](#anyhop-status) is the human/diagnostic view. No probes and no network I/O: two pidfile checks, a
+process-table scan, and a state read.
 
 ```bash
 anyhop health           # healthy: daemon=up sing-box=up channels=3
@@ -1484,8 +1485,9 @@ several — see `docs/docker.md`) and for hermetic testing:
 | `ANYHOP_BUNDLE`          | Read by the container entrypoint only: the bundle path applied at boot (default `/etc/anyhop/bundle.yaml`).                                                                                                                                                                                                    |
 
 (`ANYHOP_SERVICE`, `ANYHOP_APPLIER`, `ANYHOP_SERVICE_OWNER`, `ANYHOP_SERVICE_PREFIX`,
-`ANYHOP_EXECUTABLE`, and `ANYHOP_HELPER_ALLOWED_UID` are internal markers — set by
-the login service, the image, `anyhop run`, and the privileged helper; not user knobs.)
+`ANYHOP_EXECUTABLE`, `ANYHOP_HELPER_SOCKET`, and `ANYHOP_HELPER_ALLOWED_UID` are
+internal markers — set by the login service, the image, `anyhop run`, and the
+privileged helper; not user knobs.)
 
 ## Files
 
@@ -1509,9 +1511,13 @@ testing: `ANYHOP_HOME=/tmp/anyhop-test anyhop status`):
 - `setup-journal.json` — the rollback copy used while a compound setup change
   (provider add/remove, token replace, bundle import/restore) is in flight;
   exists only during such a change (`0600`).
+- `restart-budget.json` — when auto-reconnect last restarted sing-box, so the
+  limit under [Recovery](#recovery) survives a daemon restart (`0600`).
 - `bin/sing-box@<version>` — pinned, checksum-verified sing-box binary.
-- `anyhop.log`, plus `*.pid` and `applier.info.json` (daemon pid + version, read by
-  `anyhop status` for the skew warning) / runtime files while running.
+- `anyhop.log` and `singbox.log` — rotated at 5 MB, five older files kept
+  (`.1` is the newest).
+- `applier.log`, `*.lock`, `*.pid`, and `applier.info.json` (daemon pid + version, read by
+  `anyhop status` for the skew warning) — runtime files.
 
 ## Recovery
 
@@ -1525,12 +1531,20 @@ What anyhop does when things break, and what is yours to do:
   is quarantined — reads and mutations abort until you upgrade anyhop. An
   unreadable file (permissions, transient I/O) also aborts rather than
   proceeding from an empty view that the next write would persist.
-- **Occupied / stolen ports.** If sing-box fails to start because another
-  program took a channel, router, or contract port, anyhop detects the bind
-  failure, **reallocates the port and retries the apply on its own** — no
-  manual step. Ports you declared explicitly (`--port`, bundle `port:`) are a
-  contract and are *not* silently moved; free the port or change the
-  declaration.
+- **Occupied / stolen ports.** If sing-box fails to start because a port is in
+  use, anyhop looks up who holds it. A leftover sing-box of this home is
+  stopped and the port kept. When another program holds an automatically
+  allocated port, anyhop **moves to a free port and retries the apply on its
+  own**, then returns to the original port once that is free again. When the
+  holder cannot be identified (typically a process of another OS user),
+  nothing moves and the apply is retried later. Ports you declared explicitly
+  (`--port`, bundle `port:`) are a contract and are *not* silently moved; free
+  the port or change the declaration.
+- **Channels that keep failing.** Auto-reconnect re-resolves a token
+  provider's channel, but recovering an imported `.conf` channel means
+  restarting sing-box, which briefly drops every tunnel. Those restarts are
+  limited to five in six hours; further ones are skipped and logged. A
+  channel that recovers does not reset the limit — `anyhop restart` does.
 - **Rejected config.** Every generated config passes `sing-box check` before
   it is applied; a rejection **keeps the last-known-good config running**
   (restarting it if the process was down) and reports the rejection. Nothing

@@ -55,7 +55,7 @@ jobs:
   #
   # Report-only on pull requests, blocking everywhere else. An advisory against
   # the pinned base lands on a clock nobody in this repo controls: the fix ships
-  # in Debian, but the pin only moves when the official python:3.14-slim image
+  # in Debian, but the pin only moves when the official python:3.15-slim image
   # is rebuilt. Until then a hard gate here fails every unrelated PR — which is
   # what stalled the Dependabot queue — and no PR can fix it. The weekly sweep
   # and every push to main still fail loudly, so the finding stays visible and

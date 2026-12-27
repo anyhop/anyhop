@@ -82,8 +82,7 @@ jobs:
           EOF
 
   test:
-    # Python 3.15 prerelease builds are published for Ubuntu 26.04, not 24.04.
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       matrix:
@@ -96,7 +95,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-suffix: test-py${{ matrix.python-version }}
@@ -151,11 +149,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-suffix: test-macos-py3.15
-      # The available 3.15 macOS arm64 build is currently a prerelease.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-          allow-prereleases: true
       - run: uv lock --check
       - run: uv sync --locked --all-extras
       - run: uv run pytest -q

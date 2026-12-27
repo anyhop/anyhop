@@ -7,8 +7,9 @@
 # digest PyPI recorded for the published sdist, and the resource pins with the
 # sdists uv.lock records.
 #
-# The pins committed here are whatever they were last filled with (they lag on purpose: the rewrite lands only in the tap's copy, never
-# back in this repo). Install from the tap (`brew install anyhop/tap/anyhop`),
+# The pins committed here are whatever they were last filled with. They lag on
+# purpose: the rewrite lands only in the tap's copy, never back in this repo.
+# Install from the tap (`brew install anyhop/tap/anyhop`),
 # not from this file — a direct install from this checkout builds a stale
 # version.
 #

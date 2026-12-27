@@ -127,8 +127,8 @@ ifconfig "$UTUN" >/dev/null 2>&1 || {
 }
 pass "anyhop created $UTUN"
 
-route -n get -inet6 "$V6_GUARDED" 2>/dev/null | grep -q "$UTUN" ||
-	route -n get -inet6 default 2>/dev/null | grep -q "$UTUN" ||
+grep -q "$UTUN" < <(route -n get -inet6 "$V6_GUARDED" 2>/dev/null) ||
+	grep -q "$UTUN" < <(route -n get -inet6 default 2>/dev/null) ||
 	{
 		netstat -rn -f inet6 | head -15 >&2
 		fail "the tun did not seize IPv6 routing"
@@ -164,7 +164,7 @@ raw_for() { grep -c "$1" "$CAP_LOG" 2>/dev/null || true; }
 
 say "no v6 destination escapes unencapsulated while the tun is up"
 for dest in "$V6_OK" "$V6_GUARDED" "$V6_UNMATCHED"; do
-	route -n get -inet6 "$dest" 2>/dev/null | grep -q "$UTUN" ||
+	grep -q "$UTUN" < <(route -n get -inet6 "$dest" 2>/dev/null) ||
 		fail "$dest does not route via $UTUN — the tun did not capture it"
 	probe_watch "$dest"
 	escaped=$(raw_for "$dest")
@@ -187,7 +187,7 @@ for _ in $(seq 1 30); do
 	sleep 1
 done
 ifconfig "$UTUN" >/dev/null 2>&1 && fail "$UTUN still present 30s after tun off"
-route -n get default 2>/dev/null | grep -q "interface: $PHYS" ||
+grep -q "interface: $PHYS" < <(route -n get default 2>/dev/null) ||
 	fail "default route did not return to $PHYS"
 pass "utun gone, default route back on $PHYS"
 

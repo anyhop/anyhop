@@ -79,12 +79,12 @@ say "joined-app view: not ready => zero direct egress"
 # remaining readiness failure is channel viability before testing egress.
 for _ in $(seq 1 30); do
 	health=$(anyhop health --json 2>/dev/null || true)
-	echo "$health" | grep -q '"failing": \["viable_channel"\]' && break
+	grep -q '"failing": \["viable_channel"\]' <<<"$health" && break
 	sleep 0.2
 done
 if anyhop health >/dev/null 2>&1; then fail "health green without a viable channel"; fi
 health=$(anyhop health --json 2>/dev/null || true)
-echo "$health" | grep -q viable_channel || fail "viable_channel missing from the failing set"
+grep -q viable_channel <<<"$health" || fail "viable_channel missing from the failing set"
 if curl -sf --max-time 5 https://1.1.1.1/cdn-cgi/trace >/dev/null; then
 	fail "direct egress possible while the gateway is not ready"
 fi

@@ -76,7 +76,7 @@ EOF
 pass "config passes sing-box check"
 start_singbox /tmp/tun-a.json
 
-ip route get 9.8.7.6 2>/dev/null | grep -q "$TUN_NAME" || fail "default-bound traffic not routed via $TUN_NAME"
+grep -q "$TUN_NAME" < <(ip route get 9.8.7.6 2>/dev/null) || fail "default-bound traffic not routed via $TUN_NAME"
 pass "auto_route active: foreign IPs route via $TUN_NAME"
 
 curl -sSf --max-time 15 https://1.1.1.1/cdn-cgi/trace >/dev/null ||
@@ -124,7 +124,7 @@ stop_singbox
 say "teardown restores the namespace"
 sleep 0.5
 ip link show "$TUN_NAME" >/dev/null 2>&1 && fail "$TUN_NAME still exists after sing-box exit"
-ip route get 9.8.7.6 2>/dev/null | grep -q "$TUN_NAME" && fail "policy route still points at dead tun"
+grep -q "$TUN_NAME" < <(ip route get 9.8.7.6 2>/dev/null) && fail "policy route still points at dead tun"
 curl -sSf --max-time 10 https://1.1.1.1/cdn-cgi/trace >/dev/null || fail "network not restored after teardown"
 pass "tun, routes, and connectivity all restored by killing sing-box"
 

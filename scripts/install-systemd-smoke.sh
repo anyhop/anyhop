@@ -19,11 +19,11 @@ docker run --user root --privileged --cgroupns=host --detach --name "$name" \
 
 for _ in $(seq 1 60); do
 	docker exec "$name" systemctl is-system-running >/dev/null 2>&1 && break
-	docker exec "$name" systemctl is-system-running 2>/dev/null | grep -q degraded && break
+	grep -q degraded < <(docker exec "$name" systemctl is-system-running 2>/dev/null) && break
 	sleep 1
 done
 docker exec "$name" systemctl is-system-running --wait >/dev/null 2>&1 ||
-	docker exec "$name" systemctl is-system-running | grep -q degraded
+	grep -q degraded < <(docker exec "$name" systemctl is-system-running)
 
 docker exec "$name" loginctl enable-linger tester
 docker exec "$name" systemctl start user@1001.service
@@ -48,8 +48,8 @@ test "$(run_as_tester id -u)" = 1001
 run_as_tester sh /src/packaging/bootstrap/install.sh | tee "$work/first.log"
 run_as_tester sh /src/packaging/bootstrap/install.sh | tee "$work/second.log"
 grep -q "leaving the tool unchanged" "$work/second.log"
-run_as_tester /home/tester/.local/bin/anyhop daemon status --json |
-	grep -q '"active"[[:space:]]*:[[:space:]]*true'
+daemon_status=$(run_as_tester /home/tester/.local/bin/anyhop daemon status --json)
+grep -q '"active"[[:space:]]*:[[:space:]]*true' <<<"$daemon_status"
 run_as_tester /home/tester/.local/bin/anyhop health
 run_as_tester sh /src/packaging/bootstrap/install.sh --uninstall
 run_as_tester test ! -e /home/tester/.anyhop

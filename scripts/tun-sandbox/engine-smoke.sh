@@ -81,9 +81,9 @@ start_singbox /tmp/engine-tun.json
 # leaves the route table pointing at the physical NIC — that is the whole
 # point ("better than tproxy"). Accept either; the connectivity + per-rule
 # tests below are the real proof traffic traverses sing-box.
-if ip route get 9.8.7.6 2>/dev/null | grep -q "$TUN_NAME"; then
+if grep -q "$TUN_NAME" < <(ip route get 9.8.7.6 2>/dev/null); then
 	pass "auto_route active: foreign IPs route via $TUN_NAME"
-elif ip rule 2>/dev/null | grep -qE "fwmark 0x20(23|24)"; then
+elif grep -qE "fwmark 0x20(23|24)" < <(ip rule 2>/dev/null); then
 	pass "auto_redirect active: fwmark policy rules redirect traffic through sing-box"
 else
 	ip rule >&2 2>/dev/null || true
@@ -98,7 +98,7 @@ curl -sSf --max-time 15 https://1.1.1.1/cdn-cgi/trace >/dev/null ||
 pass "traffic flows tun -> sing-box -> direct with strict_route ON"
 
 got=$(dig +short +time=4 +tries=1 @9.9.9.9 one.one.one.one A || true)
-echo "$got" | grep -qE '^1\.(1\.1\.1|0\.0\.1)$' ||
+grep -qE '^1\.(1\.1\.1|0\.0\.1)$' <<<"$got" ||
 	{
 		cat "$SB_LOG" >&2
 		fail "DNS hijack missed or upstream resolution failed (got: '$got')"

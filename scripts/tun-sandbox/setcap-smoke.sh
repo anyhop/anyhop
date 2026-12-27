@@ -63,7 +63,7 @@ run_as_sandbox() { # runs sing-box as the unprivileged user; returns its result
 
 # ---- phase 1: no capability -> must fail
 say "phase 1: unprivileged user WITHOUT the capability"
-getcap "$LOCAL_SB" | grep -q cap_net_admin && fail "binary already has caps before setcap"
+grep -q cap_net_admin < <(getcap "$LOCAL_SB") && fail "binary already has caps before setcap"
 if run_as_sandbox; then
 	kill "$SB_PID" 2>/dev/null || true
 	fail "tun came up as an unprivileged user with no capability — unexpected"
@@ -78,7 +78,7 @@ pass "sing-box tun refused for the unprivileged user (no CAP_NET_ADMIN)"
 # ---- phase 2: setcap -> same user succeeds
 say "phase 2: after setcap cap_net_admin,cap_net_raw+ep"
 setcap cap_net_admin,cap_net_raw+ep "$LOCAL_SB" || fail "setcap failed"
-getcap "$LOCAL_SB" | grep -q cap_net_admin || fail "getcap does not report cap_net_admin"
+grep -q cap_net_admin < <(getcap "$LOCAL_SB") || fail "getcap does not report cap_net_admin"
 pass "getcap reports cap_net_admin (the service gate's exact signal)"
 
 run_as_sandbox || {
@@ -88,8 +88,8 @@ run_as_sandbox || {
 # Seizure signal: auto_route (route via tun) OR auto_redirect (fwmark rules) —
 # the engine emits auto_redirect on Linux, which redirects via nftables and
 # leaves the route table on the physical NIC. Connectivity below is the proof.
-ip route get 9.8.7.6 2>/dev/null | grep -q "$TUN_NAME" ||
-	ip rule 2>/dev/null | grep -qE "fwmark 0x20(23|24)" ||
+grep -q "$TUN_NAME" < <(ip route get 9.8.7.6 2>/dev/null) ||
+	grep -qE "fwmark 0x20(23|24)" < <(ip rule 2>/dev/null) ||
 	{
 		ip rule >&2 2>/dev/null || true
 		fail "neither auto_route nor auto_redirect active under setcap"

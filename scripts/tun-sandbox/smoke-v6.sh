@@ -51,7 +51,7 @@ ip link set "$V6WAN" up
 ip -6 addr add fd00:5117::2/64 dev "$V6WAN"
 ip -6 neigh add fd00:5117::1 lladdr 02:00:00:00:00:01 dev "$V6WAN" nud permanent
 ip -6 route replace default via fd00:5117::1 dev "$V6WAN"
-ip -6 route show default | grep -q "$V6WAN" || fail "no v6 default route on $V6WAN"
+grep -q "$V6WAN" < <(ip -6 route show default) || fail "no v6 default route on $V6WAN"
 pass "default v6 route via $V6WAN (this is where a leak would surface)"
 
 say "baseline: with no sing-box, v6 DOES escape (the detector works)"
@@ -146,7 +146,7 @@ start_singbox /tmp/tun-v6.json
 # `ip -6 route get` (which carries no mark) would answer from the main table
 # and prove nothing. Assert the route exists; the capture itself is proven
 # behaviourally below — packets that reach the tun cannot also reach $V6WAN.
-ip -6 route show table all | grep -qE "^default .*dev $TUN_NAME" ||
+grep -qE "^default .*dev $TUN_NAME" < <(ip -6 route show table all) ||
 	{
 		ip -6 route show table all >&2
 		fail "auto_route installed no IPv6 default via $TUN_NAME"

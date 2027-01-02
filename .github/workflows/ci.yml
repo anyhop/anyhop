@@ -3,7 +3,26 @@ name: CI
 on:
   push:
     branches: [main]
+    # A license-only change does not affect lint, tests, or images.
+    paths-ignore:
+      - "LICENSE"
+      - "**/LICENSE"
+      - "LICENSE.*"
+      - "**/LICENSE.*"
+      - "LICENSE-*"
+      - "**/LICENSE-*"
+      - "LICENSES/**"
+      - "**/LICENSES/**"
   pull_request:
+    paths-ignore:
+      - "LICENSE"
+      - "**/LICENSE"
+      - "LICENSE.*"
+      - "**/LICENSE.*"
+      - "LICENSE-*"
+      - "**/LICENSE-*"
+      - "LICENSES/**"
+      - "**/LICENSES/**"
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
